@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام حصر الغياب الإلكتروني لثانوية أمامة بنت بشر</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Arabic', sans-serif; background-color: #f8fafc; color: #1e293b; display: flex; flex-direction: column; min-height: 100vh; }
+        .table-container { overflow-x: auto; background: white; border-radius: 12px; box-shadow: 0 4px 15px -3px rgba(0, 0, 0, 0.07); }
+        .excel-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1200px; }
+        .excel-table th, .excel-table td { border: 1px solid #e2e8f0; padding: 10px; text-align: center; min-width: 220px; }
+        .sticky-col { position: sticky; right: 0; background: #f1f5f9 !important; z-index: 10; min-width: 120px !important; box-shadow: -2px 0 5px rgba(0,0,0,0.05); font-weight: bold; }
+        .input-cell { width: 100%; border: none; outline: none; padding: 8px; text-align: center; background: transparent; font-size: 1.05rem; }
+        .subject-input { color: #1e40af; font-weight: 900; }
+        .teacher-input { color: #475569; font-weight: 700; }
+        .student-input { color: #000000; }
+        .hidden-view { display: none; }
+        .tab-btn.active { background-color: white; color: #2563eb; border-bottom: 3px solid #2563eb; }
+        #status-indicator { position: fixed; bottom: 20px; left: 20px; z-index: 100; padding: 8px 16px; border-radius: 99px; font-size: 12px; font-weight: bold; }
+    </style>
+</head>
+<body class="p-3 md:p-8">
+
+    <!-- مؤشر حالة الاتصال -->
+    <div id="status-indicator" class="bg-yellow-100 text-yellow-700">جاري الاتصال بالنظام...</div>
+
+    <header class="max-w-[1440px] mx-auto flex flex-col lg:flex-row justify-between items-center gap-4 mb-6 bg-white p-6 rounded-2xl shadow-sm border-r-8 border-blue-600 w-full">
+        <div class="flex items-center gap-4">
+            <div class="bg-blue-600 p-4 rounded-2xl text-white shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-3xl font-black text-slate-800">ثانوية أمامة بنت بشر</h1>
+                <p class="text-sm font-bold text-blue-600 uppercase mt-1">نظام حصر الغياب الإلكتروني المتزامن</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3 w-full lg:w-auto">
+            <button onclick="toggleView()" class="flex-1 lg:flex-none bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-md">
+                <span id="view-btn-text">لوحة الإحصائيات</span>
+            </button>
+            <input type="date" id="att-date" class="flex-1 lg:flex-none bg-slate-50 p-2.5 rounded-xl border-2 font-bold text-sm outline-none">
+            <select id="att-period" class="flex-1 lg:flex-none bg-slate-50 p-2.5 rounded-xl border-2 font-bold text-sm outline-none">
+                <option value="1">الحصة الأولى</option>
+                <option value="2">الحصة الثانية</option>
+                <option value="3">الحصة الثالثة</option>
+                <option value="4">الحصة الرابعة</option>
+                <option value="5">الحصة الخامسة</option>
+            </select>
+            <button onclick="exportToExcel()" class="flex-1 lg:flex-none bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-md">تقرير الغياب اليومي</button>
+        </div>
+    </header>
+
+    <main class="max-w-[1440px] mx-auto mb-10 w-full">
+        <div id="input-view">
+            <div class="flex gap-1 mb-0 px-2 overflow-x-auto">
+                <button onclick="switchGrade('10')" id="tab-10" class="tab-btn active bg-slate-100 px-10 py-4 rounded-t-2xl font-black text-sm">عاشر</button>
+                <button onclick="switchGrade('11')" id="tab-11" class="tab-btn bg-slate-100 px-10 py-4 rounded-t-2xl font-black text-sm">حادي عشر</button>
+                <button onclick="switchGrade('12')" id="tab-12" class="tab-btn bg-slate-100 px-10 py-4 rounded-t-2xl font-black text-sm">ثاني عشر</button>
+            </div>
+            <div class="table-container shadow-2xl border border-slate-100">
+                <table class="excel-table">
+                    <thead><tr id="header-row" class="bg-slate-50"></tr></thead>
+                    <tbody id="table-body"></tbody>
+                    <tfoot><tr id="total-row" class="bg-blue-50 font-black border-t-2 border-blue-200"></tr></tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div id="stats-view" class="hidden-view space-y-8">
+            <div id="stats-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6"></div>
+            <div class="card p-0 overflow-hidden shadow-xl border-0">
+                <div class="bg-slate-800 p-5 text-white font-bold">تحليل الغياب التراكمي للحصص الخمس</div>
+                <div class="table-container">
+                    <table class="excel-table">
+                        <thead>
+                            <tr class="bg-slate-50">
+                                <th class="sticky-col">الفصل</th>
+                                <th>الأولى</th><th>الثانية</th><th>الثالثة</th><th>الرابعة</th><th>الخامسة</th>
+                                <th class="bg-red-100 text-red-800 font-black">أقل غياب</th>
+                                <th class="bg-blue-100 text-blue-800 font-black">إجمالي غياب الصف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="max-w-[1440px] mx-auto mt-auto py-8 w-full">
+        <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center text-center">
+                <div class="flex flex-col"><span class="text-blue-600 font-black text-xs mb-1">إعداد وتطوير</span><span class="text-slate-800 font-bold text-lg">أ. شيرين ناصف</span></div>
+                <div class="border-y md:border-y-0 md:border-x border-slate-100 py-4 md:py-0"><p class="text-slate-400 text-xs font-bold mb-1">مع تحيات</p><p class="text-slate-800 font-black text-xl">قسم الحاسوب</p></div>
+                <div class="flex flex-col"><span class="text-blue-600 font-black text-xs mb-1">مديرة المدرسة</span><span class="text-slate-800 font-bold text-lg">أ. عائشة الكندري</span></div>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'omama-system-final-v1';
+
+        const CONFIG = {
+            'عاشر': { total: 129, color: '#3b82f6', classes: ['10-1','10-2','10-3','10-4','10-5','10-6'] },
+            '11 علمي': { total: 70, color: '#06b6d4', classes: ['11ع1','11ع2','11ع3','11ع4'] },
+            '11 أدبي': { total: 25, color: '#6366f1', classes: ['11أ1','11أ2'] },
+            '12 علمي': { total: 81, color: '#10b981', classes: ['12ع1','12ع2','12ع3','12ع4'] },
+            '12 أدبي': { total: 31, color: '#14b8a6', classes: ['12أ1','12أ2'] }
+        };
+
+        let currentGrade = '10', currentPeriodData = {}, allPeriodsData = {}, isStatsView = false, unsubscribes = [], currentUser = null;
+
+        async function init() {
+            document.getElementById('att-date').value = new Date().toISOString().split('T')[0];
+
+            const authProc = async () => {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (e) { console.error(e); }
+            };
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    document.getElementById('status-indicator').innerText = "تم الاتصال بنجاح ✓";
+                    document.getElementById('status-indicator').className = "bg-green-100 text-green-700";
+                    setTimeout(() => document.getElementById('status-indicator').style.display = 'none', 3000);
+                    setupDataListeners();
+                    renderTable();
+                }
+            });
+
+            await authProc();
+
+            document.getElementById('att-date').onchange = () => setupDataListeners();
+            document.getElementById('att-period').onchange = () => setupDataListeners();
+        }
+
+        function setupDataListeners() {
+            if (!currentUser) return;
+            const date = document.getElementById('att-date').value;
+            const period = document.getElementById('att-period').value;
+
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', `att_${date}_P${period}`);
+            onSnapshot(colRef, (snap) => {
+                currentPeriodData = {};
+                snap.forEach(d => currentPeriodData[d.id] = d.data());
+                if(!isStatsView) renderTable();
+            }, (err) => console.log("Waiting for permissions..."));
+
+            unsubscribes.forEach(u => u());
+            unsubscribes = [];
+            for(let p=1; p<=5; p++) {
+                const pRef = collection(db, 'artifacts', appId, 'public', 'data', `att_${date}_P${p}`);
+                unsubscribes.push(onSnapshot(pRef, (snap) => {
+                    allPeriodsData[p] = {};
+                    snap.forEach(d => allPeriodsData[p][d.id] = d.data());
+                    if(isStatsView) updateStats();
+                }, (err) => {}));
+            }
+        }
+
+        window.switchGrade = (g) => {
+            currentGrade = g;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`tab-${g}`).classList.add('active');
+            renderTable();
+        };
+
+        function renderTable() {
+            const classes = (currentGrade === '10') ? CONFIG['عاشر'].classes : (currentGrade === '11') ? [...CONFIG['11 علمي'].classes, ...CONFIG['11 أدبي'].classes] : [...CONFIG['12 علمي'].classes, ...CONFIG['12 أدبي'].classes];
+            document.getElementById('header-row').innerHTML = '<th class="sticky-col">الفصل</th>' + classes.map(c => `<th>${c}</th>`).join('');
+
+            let html = `<tr><td class="sticky-col bg-slate-50">المادة</td>${classes.map(c => `<td><input type="text" class="input-cell subject-input" placeholder="المادة" value="${currentPeriodData[c]?.subject || ''}" oninput="updateField('${c}', 'subject', this.value)"></td>`).join('')}</tr>`;
+            html += `<tr><td class="sticky-col bg-slate-50 text-xs">المعلمة</td>${classes.map(c => `<td><input type="text" class="input-cell teacher-input" placeholder="المعلمة" value="${currentPeriodData[c]?.teacher || ''}" oninput="updateField('${c}', 'teacher', this.value)"></td>`).join('')}</tr>`;
+
+            for(let i=0; i<15; i++) {
+                html += `<tr><td class="sticky-col bg-slate-50 text-xs text-slate-400">${i+1}</td>${classes.map(c => `<td class="p-0"><input type="text" class="input-cell student-input" placeholder="..." value="${currentPeriodData[c]?.students?.[i] || ''}" oninput="updateStudent('${c}', ${i}, this.value)"></td>`).join('')}</tr>`;
+            }
+            document.getElementById('table-body').innerHTML = html;
+            document.getElementById('total-row').innerHTML = '<td class="sticky-col bg-blue-50">عدد الغياب</td>' + classes.map(c => `<td id="tot-${c}" class="text-red-600 text-xl font-bold">${currentPeriodData[c]?.count || 0}</td>`).join('');
+        }
+
+        window.updateField = (c, f, v) => {
+            if(!currentPeriodData[c]) currentPeriodData[c] = { subject:'', teacher:'', students:[], count:0 };
+            currentPeriodData[c][f] = v;
+            save(c);
+        };
+
+        window.updateStudent = (c, i, v) => {
+            if(!currentPeriodData[c]) currentPeriodData[c] = { subject:'', teacher:'', students:[], count:0 };
+            if(!currentPeriodData[c].students) currentPeriodData[c].students = [];
+            currentPeriodData[c].students[i] = v;
+            currentPeriodData[c].count = currentPeriodData[c].students.filter(s => s?.trim()).length;
+            document.getElementById(`tot-${c}`).innerText = currentPeriodData[c].count;
+            save(c);
+        };
+
+        let timer;
+        function save(c) {
+            if (!currentUser) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                const date = document.getElementById('att-date').value;
+                const p = document.getElementById('att-period').value;
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', `att_${date}_P${p}`, c), currentPeriodData[c]);
+            }, 500);
+        }
+
+        function updateStats() {
+            const grid = document.getElementById('stats-cards-grid');
+            const summaryBody = document.getElementById('summary-table-body');
+            grid.innerHTML = ''; summaryBody.innerHTML = '';
+
+            Object.entries(CONFIG).forEach(([name, info]) => {
+                let gMin = 0;
+                info.classes.forEach(cls => {
+                    let counts = [], total = 0;
+                    for(let p=1; p<=5; p++) { const v = allPeriodsData[p]?.[cls]?.count || 0; counts.push(v); total += v; }
+                    const min = Math.min(...counts); gMin += min;
+                    summaryBody.insertAdjacentHTML('beforeend', `<tr><td class="sticky-col font-black bg-slate-50">${cls}</td>${counts.map(c => `<td>${c || '-'}</td>`).join('')}<td class="bg-red-50 text-red-700 font-bold">${min}</td><td class="bg-blue-50 text-blue-700 font-bold">${total}</td></tr>`);
+                });
+                const pres = info.total - gMin, per = Math.round((pres / info.total) * 100);
+                grid.innerHTML += `<div class="card border-t-4" style="border-top-color: ${info.color}"><h4 class="font-black mb-3">${name}</h4><div class="flex justify-between text-sm mb-2"><span class="text-green-600 font-bold">حضور: ${pres}</span><span class="text-red-500 font-bold">غياب: ${gMin}</span></div><div class="progress-bg mb-2"><div class="progress-fill" style="width: ${per}%; background-color: ${info.color}"></div></div><div class="text-right"><span class="text-2xl font-black">${per}%</span></div></div>`;
+            });
+        }
+
+        window.toggleView = () => {
+            isStatsView = !isStatsView;
+            document.getElementById('input-view').classList.toggle('hidden-view');
+            document.getElementById('stats-view').classList.toggle('hidden-view');
+            document.getElementById('view-btn-text').innerText = isStatsView ? "العودة للإدخال" : "لوحة الإحصائيات";
+            if(isStatsView) updateStats();
+        };
+
+        window.exportToExcel = () => {
+            const date = document.getElementById('att-date').value, wb = XLSX.utils.book_new();
+            Object.entries(CONFIG).forEach(([name, info]) => {
+                const rows = [[`تقرير ثانوية أمامة بنت بشر - ${name}`, "", "", "", "", "", "", "التاريخ:", date], []];
+                for(let p=1; p<=5; p++) {
+                    rows.push([`الحصة ${p}`], ['الفصل', ...info.classes]);
+                    const sub = ['المادة'], tea = ['المعلمة'], tot = ['الغياب'];
+                    info.classes.forEach(c => { const d = allPeriodsData[p]?.[c] || {subject:'', teacher:'', count:0}; sub.push(d.subject); tea.push(d.teacher); tot.push(d.count); });
+                    rows.push(sub, tea, tot, []);
+                }
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+            });
+            XLSX.writeFile(wb, `تقرير_ثانوية_أمامة_${date}.xlsx`);
+        };
+
+        init();
+    </script>
+</body>
+</html>
